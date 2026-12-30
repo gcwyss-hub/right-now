@@ -1,0 +1,1 @@
+{"name":"Right Now","short_name":"Right Now","description":"One tap for whatever you are feeling.","id":"./","start_url":"./","scope":"./","display":"standalone","background_color":"#0f1738","theme_color":"#0f1738","icons":[{"src":"icons/icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icons/icon-512.png","sizes":"512x512","type":"image/png"}]}

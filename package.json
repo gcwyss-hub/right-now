@@ -1,0 +1,6 @@
+{
+  "name": "right-now",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test" }
+}
