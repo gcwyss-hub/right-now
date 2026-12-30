@@ -26,5 +26,6 @@ Offline mode runs on https. To try it on localhost, open `/?sw`.
 - `js/flows.js`: what each button does. Each flow is a plain function that calls `ui.ask`, `ui.breathe` and so on.
 - `js/protocols.js`: the library.
 - `js/session.js`: runs a flow, with Back, Close and saving.
+- `js/sound.js`: all sound. `js/tones.js` draws the breath and the background. `voice/lines.bin` holds the spoken lines, made with Kokoro (Apache 2.0), and `js/voice.js` says where each one starts. A new or changed guided line needs a new recording: `tools/voice.py` makes them all again (it says at the top what it needs), and a test fails if one is missing.
 - `js/sky.js`: the sky. The sun follows the time of day and your breath.
 - `js/store.js`: storage on the phone, and backups.

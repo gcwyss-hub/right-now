@@ -324,19 +324,19 @@ async function rest(ui, c, mins = 10) {
   const lines = Array.from({ length: mins / 10 }, (_, k) => pass(k)).flat(); if (mins === 20) lines.push([150, 'Nothing else to do. Rest here.'], [150, 'Let it all be quiet.']);
   lines.push([60, 'Stay as you are.'], [60, 'Still nothing to do.'], [40, 'Listen to the farthest sound you can hear.']);
   if (c.moment !== 'sleep') lines.push([15, 'Move your fingers and toes.'], [12, 'Open your eyes when you are ready.']);
-  await ui.guide({ lines, dark: true, title: null }); return { tool: 'rest', quiet: c.moment === 'sleep' };
+  await ui.guide({ lines, dark: true, title: null, bell: c.moment === 'sleep' ? 0 : .45 }); return { tool: 'rest', quiet: c.moment === 'sleep' };
 }
 async function refocus(ui) {
   await ui.guide({ title: '13 minutes', lines: [[30, 'Sit up. Eyes closed. Breathe through your nose.'], [60, 'Rest your attention on the breath.'], [90, 'When it wanders, bring it back. That is one repetition.'], [120, 'Wandered again? Good. Bring it back.'], [120, 'Just the breath.'], [120, 'Back to the breath, without telling yourself off.'], [120, 'Stay with it.'], [90, 'A little longer.'], [30, 'Open your eyes.']] }); return { tool: 'refocus' };
 }
 async function walkbed(ui) {
   ui.dark(.6);
-  await ui.guide({ title: null, dark: true, lines: [[15, 'Think of a walk you know by heart.'], [15, 'You are at the front door. Feel the handle.'], [20, 'Step out. Which way do you turn?'], [25, 'Slowly. What is on your left?'], [25, 'What is under your feet?'], [30, 'You come to the first corner. Look both ways.'], [30, 'Keep going. No hurry at all.'], [35, 'Pass the next thing you remember.'], [40, 'Slower now. Notice something you usually miss.'], [40, 'Keep walking.'], [45, 'And on.'], [40, 'Nowhere to be.']] });
+  await ui.guide({ title: null, dark: true, bell: 0, lines: [[15, 'Think of a walk you know by heart.'], [15, 'You are at the front door. Feel the handle.'], [20, 'Step out. Which way do you turn?'], [25, 'Slowly. What is on your left?'], [25, 'What is under your feet?'], [30, 'You come to the first corner. Look both ways.'], [30, 'Keep going. No hurry at all.'], [35, 'Pass the next thing you remember.'], [40, 'Slower now. Notice something you usually miss.'], [40, 'Keep walking.'], [45, 'And on.'], [40, 'Nowhere to be.']] });
   return { tool: 'walkbed', quiet: true };
 }
 async function eyes(ui) {
   ui.dark(.7);
-  await ui.guide({ title: null, dark: true, lines: [[8, 'Keep your eyes closed the whole time.'], [10, 'Look slowly to the left.'], [10, 'And slowly to the right.'], [12, 'Draw a slow circle one way.'], [12, 'And the other way.'], [10, 'Let your gaze drop toward your nose.'], [15, 'One long breath out. Let go of where your body is.'], [10, 'Again. Slowly left.'], [10, 'Slowly right.'], [12, 'One circle.'], [12, 'And back.'], [20, 'Long breath out. Leave it there.']] });
+  await ui.guide({ title: null, dark: true, bell: 0, lines: [[8, 'Keep your eyes closed the whole time.'], [10, 'Look slowly to the left.'], [10, 'And slowly to the right.'], [12, 'Draw a slow circle one way.'], [12, 'And the other way.'], [10, 'Let your gaze drop toward your nose.'], [15, 'One long breath out. Let go of where your body is.'], [10, 'Again. Slowly left.'], [10, 'Slowly right.'], [12, 'One circle.'], [12, 'And back.'], [20, 'Long breath out. Leave it there.']] });
   return { tool: 'eyes', quiet: true };
 }
 // `hard` is for when you are the one who needs someone, so the message asks for help instead of offering it.

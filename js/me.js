@@ -40,15 +40,15 @@ function settings() {
   const { me } = app;
   const contact = () => sheet('Your person', close => {
     const name = h('input', { class: 'field', placeholder: 'Name', value: me.contact?.name ?? '', 'aria-label': 'Name' }), phone = h('input', { class: 'field', type: 'tel', placeholder: 'Phone number', value: me.contact?.phone ?? '', 'aria-label': 'Phone number' });
-    return [h('p', {}, 'Someone you would call on a bad day. Shown under "Need a person?".'), name, phone, h('button', { class: 'btn', onclick: async () => { if (name.value.trim() && !phone.value.trim()) { toast('Add a phone number too.'); phone.focus(); return; } await saveMe({ contact: phone.value.trim() ? { name: name.value.trim(), phone: phone.value.trim() } : null }); close(); render(true); } }, 'Save')];
+    return [h('p', {}, 'Someone you would call on a bad day. Shown under "Need a person?".'), name, phone, h('button', { class: 'btn', onclick: async () => { if (name.value.trim() && !phone.value.trim()) { toast('Add a phone number too.'); phone.focus({ preventScroll: true }); return; } await saveMe({ contact: phone.value.trim() ? { name: name.value.trim(), phone: phone.value.trim() } : null }); close(); render(true); } }, 'Save')];
   });
   const rename = () => sheet('Your name', close => { const box = h('input', { class: 'field', value: me.name ?? '', maxlength: 30, 'aria-label': 'Your name' }); return [box, h('button', { class: 'btn', onclick: async () => { await saveMe({ name: box.value.trim() }); close(); render(true); } }, 'Save')]; });
   return h('div', { class: 'settings' },
     h('button', { class: 'set', onclick: rename }, h('span', {}, 'Name'), h('small', {}, me.name || 'Not set')),
     h('button', { class: 'set', onclick: contact }, h('span', {}, 'Your person'), h('small', {}, me.contact?.name || me.contact?.phone || 'Add someone')),
     choose('Country for help lines', Object.entries(PLACES).map(([k, v]) => [k, v.name]), me.place ?? guessPlace(), v => saveMe({ place: v })),
-    toggle('Sound', 'Breathing and voice play even with the silent switch on', me.sound !== false, v => { setSound(v); saveMe({ sound: v }); }),
-    toggle('Voice', 'Reads guided steps aloud, even with the silent switch on', me.voice !== false, v => { setVoice(v); saveMe({ voice: v }); }),
+    toggle('Sound', 'Breathing and guided rest play even on silent, and pause your music', me.sound !== false, v => { setSound(v); saveMe({ sound: v }); }),
+    toggle('Voice', 'Speaks the guided steps and your first breaths', me.voice !== false, v => { setVoice(v); saveMe({ voice: v }); }),
     choose('Look', [['auto', 'By time of day'], ['day', 'Day'], ['night', 'Night']], me.look ?? 'auto', async v => { await saveMe({ look: v }); theme(); }),
     me.health && h('button', { class: 'set', onclick: async () => { await saveMe({ health: null }); toast('It will ask again next time.'); render(true); } }, h('span', {}, 'Health check'), h('small', {}, 'Answer again')),
     h('button', { class: 'set', onclick: backup }, h('span', {}, 'Back up', h('small', {}, 'Saves a file with everything, voice notes too'))),

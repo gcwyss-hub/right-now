@@ -39,13 +39,13 @@ export function thanks() {
     h('p', { class: 'links' }, link(THANKS.book, 'His book'), link(THANKS.site, 'Huberman Lab')),
     h('h3', {}, 'The four talks this began with'), h('p', { class: 'links' }, THANKS.videos.map(([t, u]) => link(u, t))),
     h('h3', {}, 'How it was made'), h('p', {}, 'Every method is explained in this app’s own words and checked against studies where there are any. Where the evidence is thin, the label says so. Tools from other researchers carry their names.'),
-    h('p', { class: 'note' }, 'Unofficial. Not made, checked or endorsed by Andrew Huberman, Huberman Lab or Scicomm Media. Not medical advice. Supplements are left out on purpose.')]);
+    h('p', { class: 'note' }, 'Unofficial. Not made, checked or endorsed by Andrew Huberman, Huberman Lab or Scicomm Media. Not medical advice. Supplements are left out on purpose. The spoken voice is computer-made (Kokoro). It is not Andrew or a real person.')]);
 }
 // A private place for your own notes from your own copy of the book.
 function notes() {
   const edit = n => sheet(n ? 'Your note' : 'New note', close => {
     const page = h('input', { class: 'field', placeholder: 'Page or chapter', value: n?.page ?? '', maxlength: 60, 'aria-label': 'Page or chapter' }), text = h('textarea', { class: 'field', rows: 6, placeholder: 'What do you want to remember, in your own words?', value: n?.text ?? '', maxlength: 2000, 'aria-label': 'Note' });
-    return [page, text, h('button', { class: 'btn', onclick: async () => { if (!text.value.trim()) { toast('Write a few words first.'); text.focus(); return; } try { await db.put('notes', { id: n?.id ?? `n${Date.now().toString(36)}`, at: n?.at ?? Date.now(), page: page.value.trim(), text: text.value.trim() }); await load(); close(); render(true); } catch { toast('That could not be saved.'); } } }, 'Save'),
+    return [page, text, h('button', { class: 'btn', onclick: async () => { if (!text.value.trim()) { toast('Write a few words first.'); text.focus({ preventScroll: true }); return; } try { await db.put('notes', { id: n?.id ?? `n${Date.now().toString(36)}`, at: n?.at ?? Date.now(), page: page.value.trim(), text: text.value.trim() }); await load(); close(); render(true); } catch { toast('That could not be saved.'); } } }, 'Save'),
       n && h('button', { class: 'btn quiet', onclick: async () => { if (!await confirmSheet('Delete this note?', 'It cannot be brought back.', 'Delete')) return; await db.remove('notes', n.id); await load(); close(); render(true); } }, 'Delete')];
   });
   return h('div', { class: 'notes' }, h('h2', {}, 'My book notes'), h('p', { class: 'note' }, 'Reading Protocols? Keep your own takeaways here.'),

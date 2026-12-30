@@ -1,8 +1,8 @@
 // Opens with no signal, and never mixes files from two versions.
 // tools/stamp.mjs fills in the list. Every file must match its hash before a new version is used, because
 // GitHub Pages can keep serving an old copy for about ten minutes after a push.
-const FILES = {"css/app.css":"cf2c895157586df6","icons/icon-180.png":"2c793a4c7b8cdbeb","icons/icon-192.png":"380cd7ec1dd5fb87","icons/icon-512.png":"b80a7598644d0095","index.html":"9f502d92cee86596","js/flows.js":"2455996105b2340c","js/library.js":"092802bf476ae511","js/main.js":"110fa3189ebd1c56","js/me.js":"185128ab97eb451d","js/now.js":"f3700d30d69b16ac","js/person.js":"b354ddfeaa9fc3a1","js/protocols.js":"a8e6ea9f48a5151e","js/session.js":"6ffd2c95840ba75b","js/sky.js":"7989cd6d0ae59b0f","js/sound.js":"9cf21b2b682c30d6","js/store.js":"b3479156a923c917","js/ui.js":"515b619b448ad755","manifest.webmanifest":"3be52186f575115b"};
-const VERSION = '3549f874a609afa6'; /*version*/
+const FILES = {"css/app.css":"6a1ef4888c6acbea","icons/icon-180.png":"2c793a4c7b8cdbeb","icons/icon-192.png":"380cd7ec1dd5fb87","icons/icon-512.png":"b80a7598644d0095","index.html":"bc04ae252e41b5de","js/flows.js":"6c11b5254f7aecba","js/library.js":"fd44c86c1ce9551c","js/main.js":"d2c563f45b4df69c","js/me.js":"bfd7cdcf09bc4899","js/now.js":"f3700d30d69b16ac","js/person.js":"b354ddfeaa9fc3a1","js/protocols.js":"a8e6ea9f48a5151e","js/session.js":"586c478bddcbe10c","js/sky.js":"da2602965b16748a","js/sound.js":"490a79637eb5ac8a","js/store.js":"b3479156a923c917","js/tones.js":"d365f2aa4942ff07","js/ui.js":"515b619b448ad755","js/voice.js":"2f501031fdf4d2a2","manifest.webmanifest":"3be52186f575115b","voice/lines.bin":"4bdf71538983ee89"};
+const VERSION = 'eed377364103f005'; /*version*/
 const PREFIX = 'right-now-', BOX = PREFIX + VERSION;
 
 const sha = async buf => [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 16);

@@ -1,9 +1,9 @@
 // Taps through real sessions: nothing you write gets lost, and the phone is left the way it was.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { browser, els, nav, lock, streams, spoken, hide, later, settle, wait, tap, button, field, sheets } from '../tools/stub.js';
+import { browser, els, nav, lock, streams, log, played, hide, later, settle, wait, tap, button, field, sheets } from '../tools/stub.js';
 browser();
-const { run } = await import('../js/session.js'), { wrap } = await import('../js/flows.js'), { sheet, h } = await import('../js/ui.js'), { startSky } = await import('../js/sky.js');
+const { run, PATTERNS } = await import('../js/session.js'), { wrap } = await import('../js/flows.js'), { sheet, h } = await import('../js/ui.js'), { startSky } = await import('../js/sky.js');
 startSky(els.sky, '#f2f6fb');
 const text = () => els.stage.textContent;
 function open(id, extra = {}, answer = true) {
@@ -49,7 +49,29 @@ test('a timer keeps time while the phone is locked', async () => {
 test('music keeps playing on questions and timers, and mute hands the sound back', async () => {
   const s = open('gym'); await settle(); assert.equal(nav.audioSession.type, 'ambient'); await tap('I am fine'); await tap('It is boring'); assert.equal(nav.audioSession.type, 'playback');
   await tap('Skip ahead'); assert.equal(nav.audioSession.type, 'ambient'); await tap('Turn sound off'); assert.equal(nav.audioSession.type, 'auto'); await tap('Turn sound on'); assert.equal(nav.audioSession.type, 'ambient');
-  await tap('Close'); await s.over; assert.equal(nav.audioSession.type, 'auto'); assert.equal(spoken.filter(t => t === ' ').length, 1);
+  await tap('Close'); await s.over; await wait(450); assert.equal(nav.audioSession.type, 'auto');
+});
+const breathing = ui => ui.breathe({ title: 'x', pattern: PATTERNS.sigh, seconds: 10 }), guided = (ui, more) => ui.guide({ lines: [[5, 'Hold'], [5, 'Breathe in']], ...more });
+const end = ui => ui.say('End', 'x', 'Nice'), bells = () => played.filter(p => p[1] === 'bell').map(p => p[2]), frame = async (secs = .1) => { await later(secs); await settle(); };
+const start = async (...parts) => { await wait(20); log.length = played.length = 0; const s = open(async ui => { for (const p of parts) await p(ui); return { tool: 'x' }; }); await settle(); await frame(); return s; };
+test('breathing and guided rest ask to be heard on silent before their sound starts', async () => {
+  for (const [length, go] of [[13, breathing], [10, guided]]) for (const first of [[], [ui => ui.say('Ready', 'x', 'Go')]]) {
+    const s = await start(...first, go, end); if (first.length) { log.length = played.length = 0; await tap('Go'); await frame(); }
+    assert.equal(log.filter(x => x !== 'suspend')[0], 'resume as playback'); assert.ok(!log.includes('resume as ambient')); await frame();
+    assert.equal(played.filter(p => p[1] === 'loop').length, 1); assert.equal(bells().length, 3); assert.ok(played.some(p => typeof p[1] === 'number'), 'the voice speaks');
+    const n = played.length; for (let i = 0; i < 5; i++) await frame(.5); assert.equal(played.length, n, 'nothing is started twice');
+    await frame(length - 2.2); assert.match(text(), /End/); assert.equal(nav.audioSession.type, 'playback'); assert.ok(bells().every(b => !b.off), 'the last bell rings out first'); await tap('Close'); await s.over;
+  }
+  await wait(2900); assert.equal(nav.audioSession.type, 'auto'); assert.equal(log.at(-1), 'suspend'); assert.ok(bells().every(b => b.off), 'nothing is left over for the next session');
+});
+test('the end bell survives the next exercise, and leaving early never rings it', async () => {
+  let s = await start(breathing, guided, end); const first = bells(); assert.equal(first.length, 3); await frame(13); await frame(); assert.equal(bells().length, 6); assert.ok(first.every(b => !b.off));
+  await tap('Finish early'); assert.match(text(), /End/); assert.ok(bells().slice(3).every(b => b.off)); await tap('Nice'); await s.over;
+  s = await start(ui => ui.timer({ title: 'x', seconds: 5 }), breathing, end); await frame(5); await frame(); assert.equal(bells().length, 6); assert.ok(bells().every(b => !b.off)); await tap('Turn sound off'); assert.ok(bells().every(b => b.off)); await tap('Turn sound on'); await tap('Close'); await s.over;
+});
+test('nothing rings when someone is falling asleep', async () => {
+  for (const id of ['walkbed', 'eyes']) { await wait(20); played.length = 0; const s = open(id); await settle(); await frame(); await frame(); assert.ok(played.length > 1, id); assert.equal(bells().length, 0, id); await tap('Close'); await s.over; }
+  const s = open('sleep', { moment: 'sleep' }); await settle(); await tap('Not in bed yet'); await tap('Leave it here'); await tap('Skip').catch(() => {}); played.length = 0; await tap('Begin'); await frame(); await frame(); assert.ok(played.length > 1); assert.equal(bells().length, 0); await tap('Close'); await s.over;
 });
 test('the microphone is always switched off', async () => {
   const flow = async ui => { await ui.record(); await ui.say('Done', 'x', 'Nice'); return { tool: 'x' }; };

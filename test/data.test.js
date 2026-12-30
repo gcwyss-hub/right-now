@@ -39,3 +39,12 @@ test('the stars are scattered over the whole sky, not in a line', async () => {
   for (const [x, y, r] of STARS) assert.ok(x >= 0 && x < 1 && y >= 0 && y < .8 && r > 0);
   for (let q = 0; q < 4; q++) assert.ok(STARS.filter(([x, y]) => (x > .5) + 2 * (y > .4) === q).length >= 10, `part ${q} of the sky is empty`);
 });
+test('sounds are loud enough for a phone speaker, never clip, and the background has no gap', async () => {
+  const { breathRound, bedLoop, RATE, BED } = await import('../js/tones.js'), { PATTERNS } = await import('../js/session.js');
+  const loud = d => { let a = 0, last = 0, low = 0; for (const x of d) { low += .118 * (x - low); const hi = x - low; a += hi * hi; } return 10 * Math.log10(a / d.length); };      // only what is above about 450 Hz
+  for (const p of [PATTERNS.sigh, PATTERNS.long, PATTERNS.easy, PATTERNS.box(4), PATTERNS.fast]) { const d = breathRound(p); assert.ok(loud(d) > -28, `${loud(d)}`); assert.ok(d.every(x => Math.abs(x) < .8)); assert.ok(Math.abs(d[0]) < .05 && Math.abs(d.at(-1)) < .05); }
+  const bed = bedLoop(); assert.equal(bed.length, BED * RATE); assert.ok(loud(bed) > -36, `${loud(bed)}`); assert.ok(bed.every(x => Math.abs(x) < .5)); assert.ok(Math.abs(bed[0] - bed.at(-1)) < .12);
+});
+test('Page Zoom is measured, and a pinch is not mistaken for it', async () => {
+  const { pageZoom } = await import('../js/main.js'); assert.equal(pageZoom(402, 402, 1), 1); assert.equal(pageZoom(536, 536, .75), 1.333); assert.equal(pageZoom(402, 201, 2), 1); assert.equal(pageZoom(0, 0, 1), 1);
+});

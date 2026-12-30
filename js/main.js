@@ -51,8 +51,8 @@ export function theme() {
   document.documentElement.dataset.theme = night ? 'night' : 'day'; setSky({ land: night ? LAND.night : LAND.day });
 }
 export function render(keep = false) {
-  theme(); const view = document.getElementById('view'), top = keep ? view.scrollTop : 0;
-  view.replaceChildren(...[TABS.find(t => t[0] === app.tab)[2]()].flat(3).filter(Boolean)); view.scrollTop = top;
+  const view = document.getElementById('view'), top = keep ? view.scrollTop : 0;
+  view.replaceChildren(...[TABS.find(t => t[0] === app.tab)[2]()].flat(3).filter(Boolean)); view.scrollTop = top; theme();      // the sky is drawn to fit the page, so it goes last
   document.body.dataset.tab = app.tab; under();
   document.getElementById('tabs').replaceChildren(...TABS.map(([id, name]) => h('button', { 'aria-current': app.tab === id ? 'page' : null, onclick: () => go(id) }, icon(id), h('span', {}, name))));
 }
@@ -75,14 +75,34 @@ function textSize() {
   const probe = h('span'); probe.style.cssText = 'position:absolute;visibility:hidden;font:-apple-system-body'; document.body.append(probe);
   const size = parseFloat(getComputedStyle(probe).fontSize) || 17; probe.remove(); document.documentElement.style.setProperty('--z', Math.min(1.4, Math.max(1, size / 17)).toFixed(3));
 }
+// How far Safari's Page Zoom setting has shrunk (over 1) or enlarged (under 1) the page. Pinching does not change it.
+export const pageZoom = (layout, seen, scale) => { const r = layout / (seen * scale); return r > .2 && r < 4 ? Math.round(r * 1000) / 1000 : 1; };
+// iOS slides the whole page up to show the box you type in, and can leave it there. Here the page stays put instead:
+// the screen shrinks to end where the keyboard starts, and only its own list scrolls.
+function fit() {
+  const v = window.visualViewport, root = document.documentElement, a = document.activeElement; if (!v) return;
+  const r = pageZoom(root.clientWidth, v.width, v.scale); root.style.setProperty('--r', r);
+  if (Math.abs(v.scale * r - 1) > .02) { if (!a?.matches?.('.field')) root.style.setProperty('--kb', '0px'); return; }      // pinched in on purpose, so leave it alone
+  if (document.scrollingElement.scrollTop || v.offsetTop) window.scrollTo(0, 0);
+  const typing = a?.matches?.('.field'), hidden = document.getElementById('shell').offsetHeight - v.height, kb = typing && hidden > 120 ? Math.round(hidden) : 0;
+  root.style.setProperty('--kb', `${kb}px`);
+  const box = kb && a.closest('.sheet,.step,#view'); if (!box) return;
+  const at = a.getBoundingClientRect(), all = box.getBoundingClientRect(), end = Math.min(all.bottom, v.height) - 14, top = Math.max(all.top, box.querySelector('.sheet-head')?.getBoundingClientRect().bottom ?? 0) + 8;
+  if (at.bottom > end) box.scrollTop += Math.max(0, Math.min(at.bottom - end, at.top - top)) / (parseFloat(getComputedStyle(box).zoom) || 1);      // a screen made larger scrolls in larger steps
+}
+const settle = () => { for (const ms of [0, 60, 130, 260, 380]) setTimeout(fit, ms); };       // iOS slides the page for a quarter of a second
 async function boot() {
-  if (parseFloat(/Version\/([\d.]+)/.exec(navigator.userAgent)?.[1]) >= 27.3) document.documentElement.dataset.clock = 'auto';   // from 27.3 the clock turns dark over a light page by itself
+  const version = parseFloat(/Version\/([\d.]+)/.exec(navigator.userAgent)?.[1]);
+  if (navigator.standalone && version >= 26 && version < 27.3) document.documentElement.dataset.blur = '';
+  fit(); for (const e of ['resize', 'scroll']) window.visualViewport?.addEventListener(e, fit);
+  for (const e of ['focusin', 'focusout']) document.addEventListener(e, settle);
+  if (version >= 27.3) document.documentElement.dataset.clock = 'auto';   // from 27.3 the clock turns dark over a light page by itself
   document.getElementById('view').addEventListener('scroll', under, { passive: true });
   startSky(document.getElementById('sky'), LAND.day);
   textSize(); try { await load().catch(load); } catch { toast('Your saved things could not be opened. Close the app and try again.'); }
   render(); if (loaded && !app.me.welcomed) welcome();
   navigator.storage?.persist?.().catch(() => {});
-  document.addEventListener('visibilitychange', () => { if (document.hidden) return; textSize(); if (!document.body.classList.contains('in-session')) render(true); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) return; settle(); textSize(); if (!document.body.classList.contains('in-session')) render(true); });
   updates().catch(() => {});
 }
 if (typeof document !== 'undefined' && document.getElementById('sky')) boot();

@@ -24,18 +24,24 @@ class El extends EventTarget {
   showModal() { this.open = true; } close() { this.open = false; this.dispatchEvent(new Event('close')); }
 }
 export const els = Object.fromEntries(['stage', 'shell', 'sky', 'view', 'tabs', 'toast'].map(id => [id, new El(id)]));
-export const lock = { held: 0 }, streams = [], spoken = [];
+export const lock = { held: 0 }, streams = [], log = [], net = { up: true, asked: 0 };
 export const nav = { language: 'en-CA', audioSession: { type: 'auto' }, mediaDevices: {}, wakeLock: { request: async () => { lock.held++; let on = true; return { release: async () => { if (on) lock.held--; on = false; } }; } } };
 const doc = Object.assign(new El('document'), { hidden: false, body: new El('body'), documentElement: new El('html'), activeElement: null, createElement: t => new El(t), createElementNS: (_, t) => new El(t) });
 export const hide = v => { doc.hidden = v; doc.dispatchEvent(new Event('visibilitychange')); };
 let clock = 0, frames = [], n = 0; const now = Date.now.bind(Date); Date.now = () => now() + clock;
-const node = () => ({ type: '', frequency: { value: 0, setValueAtTime() {}, linearRampToValueAtTime() {} }, gain: { value: 0, setValueAtTime() {}, linearRampToValueAtTime() {} }, connect() {}, start() {}, stop() {} });
+const dial = () => ({ value: 0, cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime() {} });
+export const played = [];                                                       // every sound that was started: [when, what]
+const node = () => ({ type: '', frequency: dial(), gain: dial(), connect() {}, start(at) { played.push([at, this.buffer?.name ?? (this.loop ? 'loop' : 'bell'), this]); }, stop(when) { if (when === undefined) this.off = true; } });
 export function browser({ boot = false } = {}) {
   doc.getElementById = id => id === 'sky' && !boot ? null : els[id];
   Object.assign(globalThis, { document: doc, window: globalThis, matchMedia: () => ({ matches: false }), location: { protocol: 'http:', search: '' }, getComputedStyle: () => ({ fontSize: '17px' }), devicePixelRatio: 2, innerWidth: 390, innerHeight: 844,
     ResizeObserver: class { observe() {} }, requestAnimationFrame: f => { frames.push([++n, f]); return n; }, cancelAnimationFrame: id => { frames = frames.filter(x => x[0] !== id); },
-    Audio: class extends El { constructor() { super('audio'); } }, SpeechSynthesisUtterance: class { constructor(t) { this.text = t; } }, speechSynthesis: { cancel() {}, speak: u => spoken.push(u.text) },
-    AudioContext: class { state = 'suspended'; currentTime = 0; createGain = node; createOscillator = node; createBiquadFilter = node; resume() { this.state = 'running'; } suspend() { this.state = 'suspended'; } },
+    Audio: class extends El { constructor() { super('audio'); } }, fetch: async url => { const ok = net.up && /^voice\/lines\.bin\?v=[0-9a-f]{16}$/.test(url); net.asked++; return { ok, status: ok ? 200 : 404, arrayBuffer: async () => new ArrayBuffer(4e6) }; },
+    // Like a real phone: starting and stopping takes a moment, and its clock stands still while it is stopped.
+    AudioContext: class { state = 'suspended'; destination = {}; sum = 0; from = 0; get currentTime() { return this.sum + (this.state === 'running' ? (Date.now() - this.from) / 1000 : 0); } createGain = node; createOscillator = node; createBufferSource = node; createBuffer = (_, n, rate) => ({ duration: n / rate, copyToChannel() {} });
+      decodeAudioData = async b => ({ duration: b.byteLength * 8 / 40000, name: b.byteLength });
+      resume() { log.push(`resume as ${nav.audioSession.type}`); return new Promise(ok => setImmediate(() => { if (this.state !== 'running') { this.from = Date.now(); this.state = 'running'; } ok(); })); }
+      suspend() { log.push('suspend'); return new Promise(ok => setImmediate(() => { this.sum = this.currentTime; this.state = 'suspended'; ok(); })); } },
     MediaRecorder: class { state = 'inactive'; mimeType = 'audio/mp4'; start() { this.state = 'recording'; } stop() { if (this.state === 'inactive') return; this.state = 'inactive'; this.ondataavailable?.({ data: new Blob(['x']) }); queueMicrotask(() => this.onstop?.()); } } });
   Object.defineProperty(globalThis, 'navigator', { value: nav, configurable: true });
   nav.mediaDevices.getUserMedia = async () => { await wait(40); const t = { live: true, stop() { this.live = false; } }; streams.push(t); return { getTracks: () => [t] }; };

@@ -30,14 +30,14 @@ const wobble = n => Math.abs(Math.sin(n * 12.9898) * 43758.5453) % 1;           
 export const STARS = Array.from({ length: 70 }, (_, i) => [(i * .75488 + wobble(i + 1) * .12) % 1, ((i * .56984 + wobble(i + 101) * .12) % 1) * .8, .4 + wobble(i + 201) * .9, i]);
 
 function draw() {
-  const p = paint(s.hour), home = s.mode === 'home', land = home ? Math.min(H * .4, 340) : H * .8;      // where the ground starts
+  const p = paint(s.hour), home = s.mode === 'home', land = home ? document.querySelector('.top')?.offsetHeight || Math.min(H * .4, 340) : H * .8;      // where the ground starts
   const sky = g.createLinearGradient(0, 0, 0, land * 1.06);
   sky.addColorStop(0, deepen(p.top)); sky.addColorStop(home ? .72 : .5, deepen(p.mid)); sky.addColorStop(1, p.low);
   g.fillStyle = sky; g.fillRect(0, 0, W, H);
   if (p.stars > .03) for (const [x, y, r, i] of STARS) { g.globalAlpha = p.stars * (.45 + .4 * Math.sin(s.t * .7 + i)); g.fillStyle = '#fff'; g.beginPath(); g.arc(x * W, y * land, r, 0, 7); g.fill(); }
   g.globalAlpha = 1;
   const R = home ? 34 : Math.min(W * .2, H * .12), x = home ? W * .76 : W / 2;
-  const y = home ? land * 1.12 - s.lift * land * .56 : land * .8 - s.lift * land * .36, r = home ? R : R * (.78 + Math.max(0, s.lift) * .42);
+  const y = home ? land * 1.12 - s.lift * land * (document.documentElement.dataset?.blur === undefined ? .56 : .44) : land * .8 - s.lift * land * .36, r = home ? R : R * (.78 + Math.max(0, s.lift) * .42);
   const glow = g.createRadialGradient(x, y, r * .6, x, y, r * (home ? 6 : 4.2));
   glow.addColorStop(0, p.disc + 'a6'); glow.addColorStop(.35, p.disc + '38'); glow.addColorStop(1, p.disc + '00');
   g.fillStyle = glow; g.fillRect(0, 0, W, H);

@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 globalThis.matchMedia = () => ({ matches: false });
 const { FLOWS, MOMENTS, wrap, plain } = await import('../js/flows.js');
 const { PROTOCOLS, GROUPS, LEVELS, byId, found, ALSO } = await import('../js/protocols.js');
-const { lungs, PATTERNS } = await import('../js/session.js');
+const { lungs, PATTERNS } = await import('../js/session.js'), { VOICE, VOICE_AT } = await import('../js/voice.js'), { readFileSync } = await import('node:fs'), { createHash } = await import('node:crypto');
+const lines = new Set();
 
 const rng = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 function fake(rand, trail, force = {}) {
@@ -14,7 +15,7 @@ function fake(rand, trail, force = {}) {
     ask: async (t, o, x = {}) => { tick(); o = o.filter(Boolean); say(t, x.text, o.map(a => [a.label, a.hint])); assert.ok(o.length > 1); assert.equal(new Set(o.map(a => a.id)).size, o.length); const id = force[t] ?? o[Math.floor(rand() * o.length)].id; trail.push('= ' + id); return id; },
     say: async (t, x, b, m = {}) => { tick(); say(t, x, b, m.mine || null, m.note || null); return true; }, steps: async (t, l, b, m = {}) => { tick(); say(t, l, b, m.note || null); return true; },
     write: async (t, o = {}) => { tick(); say(t, o.text, o.placeholder); return o.optional && rand() < .4 ? '' : 'I scroll. Too much\nsecond line'; }, rate: async (t, a, b) => { tick(); say(t, a, b); return Math.floor(rand() * 11); },
-    breathe: async o => { tick(); assert.ok(o.seconds > 0 && o.pattern.length); trail.push('breathe ' + o.pattern.map(p => p[0]).join('')); return true; }, guide: async o => { tick(); assert.ok(o.lines.every(l => l[0] > 0)); say(o.lines.map(l => l[1])); return true; },
+    breathe: async o => { tick(); assert.ok(o.seconds > 0 && o.pattern.length); trail.push('breathe ' + o.pattern.map(p => p[0]).join('')); return true; }, guide: async o => { tick(); assert.ok(o.lines.every(l => l[0] > 0)); for (const l of o.lines) lines.add(l[1]); say(o.lines.map(l => l[1])); return true; },
     timer: async o => { tick(); assert.ok(o.seconds > 0); say(o.title, o.text, o.button, o.mine || null); return rand() < .5; }, future: async () => { tick(); trail.push('future'); }, flip: async () => tick(), record: async () => rand() < .5 ? { audio: new ArrayBuffer(4), type: 'audio/mp4', secs: 3 } : null,
     person: async why => { tick(); assert.ok([undefined, 'danger', 'drugs'].includes(why)); trail.push(why ? `PERSON ${why}` : 'PERSON'); }, medical: async () => { tick(); trail.push('MEDICAL'); } };
 }
@@ -79,4 +80,10 @@ test('everyday words find something', () => {
   const hits = q => PROTOCOLS.filter(p => found(p, q)).map(p => p.id);
   for (const [q, id] of [['cold shower', 'cold'], ['physiological sigh', 'sigh'], ['NSDR', 'rest'], ['sunlight', 'light'], ['morning sun', 'light'], ['panic attack', 'wave'], ['anxious', 'sigh'], ['angry', 'pause'], ['tired', 'rest'], ["can't sleep", 'walkbed'], ['can’t sleep', 'walkbed'], ['cant focus', 'target'], ['lonely', 'reach'], ['jealous', 'dark'], ['how to sleep', 'dim'], ['manifesting', 'manifest'], ['skip the gym', 'check'], ['craving', 'surf'], ['nervous', 'rehearse'], ['stressed', 'sigh'], ['overthinking', 'worry'], ['low', 'story']]) assert.ok(hits(q).includes(id), `"${q}" does not find ${id}: ${hits(q)}`);
   assert.equal(hits('').length, PROTOCOLS.length); assert.equal(hits('zebra').length, 0); assert.ok(hits('cold shower').length < 5); for (const id of Object.keys(ALSO)) assert.ok(byId(id), id);
+});
+test('every spoken line has a recording, and no recording is left over', () => {
+  const all = readFileSync(new URL('../voice/lines.bin', import.meta.url)), words = Object.values(PATTERNS).flatMap(p => typeof p === 'function' ? p(4) : p).map(p => p[2]); let at = 0;
+  assert.ok(lines.size > 90); assert.deepEqual([...new Set([...lines, ...words])].sort(), Object.keys(VOICE).sort());
+  for (const [from, size] of Object.values(VOICE)) { assert.equal(from, at); assert.equal(all[from], 0xff, 'starts like an MP3'); at += size; } assert.equal(at, all.length);
+  for (const p of [PATTERNS.sigh, PATTERNS.long, PATTERNS.easy, PATTERNS.box(3), PATTERNS.fast]) for (const [, secs, word] of p) assert.ok(VOICE[word][1] * 8 / 40000 + .1 < secs, `"${word}" fits in its part`); assert.equal(createHash('sha256').update(all).digest('hex').slice(0, 16), VOICE_AT);
 });

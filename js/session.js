@@ -2,12 +2,12 @@
 // Every answer is kept, so Back simply runs the flow again with the last answer left out.
 import { h, icon, mmss } from './ui.js';
 import { setSky, breath, drift } from './sky.js';
-import { wakeSound, restSound, soundFor, notePlayer, voiceOn, breathTone, chime, say, hush, soundOn, setSound } from './sound.js';
+import { wakeSound, restSound, soundFor, notePlayer, voiceOn, breathSound, guideSound, chime, soundOn, setSound } from './sound.js';
 import { personSheet } from './person.js';
 
 const BACK = Symbol('back'), CLOSE = Symbol('close');
 export const PATTERNS = {                                                       // kind, seconds, words
-  sigh: [['in', 2.4, 'In through the nose'], ['sip', 1.1, 'One more sip of air'], ['out', 6.5, 'Long, slow out through the mouth']],
+  sigh: [['in', 2.4, 'In through the nose'], ['sip', 1.1, 'One more sip'], ['out', 6.5, 'Long, slow out through the mouth']],
   long: [['in', 4, 'Breathe in'], ['out', 8, 'Breathe out slowly']],
   easy: [['in', 4, 'Breathe in'], ['out', 6, 'Breathe out']],
   box: n => [['in', n, 'Breathe in'], ['hold', n, 'Hold'], ['out', n, 'Breathe out'], ['rest', n, 'Hold']],
@@ -40,7 +40,7 @@ export async function run(flow, ctx, { save, onend } = {}) {
     h('button', { class: 'round', 'aria-label': 'Close', onclick: () => reject(CLOSE) }, icon('close')), backBtn, h('span', { class: 'grow' }), sndBtn,
     h('button', { class: 'pill', onclick: () => personSheet(ctx.me) }, icon('person'), 'Need a person?')), body);
   stage.hidden = false; shell.inert = true; document.body.classList.add('in-session'); setSky({ mode: 'session' });
-  wakeSound();
+  let woke = false;
   // The screen stays lit only while something is running, so a question never keeps the phone on all night.
   const awake = async () => {
     if (!wanted || lock || document.hidden) return;
@@ -66,11 +66,12 @@ export async function run(flow, ctx, { save, onend } = {}) {
   const step = (draw, kind = 'ambient') => {
     if (cursor < answers.length) return Promise.resolve(answers[cursor++]);
     return new Promise((ok, no) => {
-      stop(); hush(); let clean = () => {};
+      stop(); let clean = () => {};
       reject = why => { clean(); no(why); };
       const done = v => { clean(); clean = () => {}; answers.push(v); cursor++; ok(v); };
       backBtn.hidden = !answers.length; body.className = 'step';
-      soundFor(kind); drift(); const drawn = draw(done, fn => { clean = fn; }); again = undefined; stop = () => clean();
+      soundFor(kind); if (!woke) { woke = true; wakeSound(); } drift();      // the kind comes first: iOS decides then whether silent mode mutes it
+      const drawn = draw(done, fn => { clean = fn; }); again = undefined; stop = () => clean();
       body.replaceChildren(...[drawn].flat(3).filter(Boolean)); body.scrollTop = 0;
       const title = body.querySelector('h1,h2,.cue') ?? body; title.tabIndex = -1; title.focus({ preventScroll: true });      // a new element each time, so VoiceOver reads it
     });
@@ -92,7 +93,7 @@ export async function run(flow, ctx, { save, onend } = {}) {
     write: (title, { text, placeholder, value = '', long, optional, button = 'Next' } = {}) => step(done => {
       const box = h(long ? 'textarea' : 'input', { class: 'field', placeholder, value: typeof again === 'string' ? again : value, rows: long ? 5 : null, maxlength: long ? 2000 : 200, 'aria-label': title, autocomplete: 'off', enterkeyhint: long ? null : 'done' });
       const tip = h('p', { class: 'tip', role: 'alert' });
-      const go = () => { const v = box.value.trim(); if (!v && !optional) { tip.textContent = 'Write a few words first.'; box.setAttribute('aria-invalid', 'true'); box.classList.add('need'); box.focus(); return; } box.blur(); done(v); };
+      const go = () => { const v = box.value.trim(); if (!v && !optional) { tip.textContent = 'Write a few words first.'; box.setAttribute('aria-invalid', 'true'); box.classList.add('need'); box.focus({ preventScroll: true }); return; } box.blur(); done(v); };
       if (!long) box.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
       return [h('h1', {}, title), text && h('p', { class: 'lead' }, text), box, tip, btn(button, go), optional && btn('Skip', () => done(''), 'quiet')];
     }),
@@ -101,25 +102,27 @@ export async function run(flow, ctx, { save, onend } = {}) {
       body.classList.add('low'); let part = -1, was = -1;
       const word = h('p', { class: 'cue', 'aria-live': 'assertive' }), count = h('p', { class: 'count', 'aria-hidden': 'true' }), left = h('span', {});
       const total = pattern.reduce((n, p) => n + p[1], 0), end = Math.ceil(seconds / total) * total;      // always finish on a full breath out
-      const lead = 3; word.textContent = 'Get comfortable';
+      const lead = 3, sound = breathSound(pattern, end); word.textContent = 'Get comfortable';
       ticker(t => {
+        if (t < lead + end) sound.keep(t - lead);
         if (t < lead) { count.textContent = String(Math.ceil(lead - t)); drift(0); return; }
-        const at = t - lead; if (at >= end) { chime(); done(true); return; }
+        const at = t - lead; if (at >= end) { done(true); return; }
         const now = lungs(pattern, at); breath(now.level); count.textContent = String(Math.ceil(now.left)); left.textContent = mmss(Math.ceil(end - at));
-        if (now.i !== part || now.round !== was) { part = now.i; was = now.round; word.textContent = pattern[part][2]; breathTone(now.kind, pattern[part][1]); }
-      }, on);
+        if (now.i !== part || now.round !== was) { part = now.i; was = now.round; word.textContent = pattern[part][2]; }
+      }, stopTick => on(() => { stopTick(); sound.stop(); }));
       return [title && h('h2', { class: 'small-title' }, title), word, count, h('p', { class: 'left' }, left), btn(after ?? 'That is enough', () => done(false), 'glass'),
         h('p', { class: 'safe' }, 'Sit or lie down. Never in water or while driving. Stop if you feel dizzy.')];
     }, 'playback'),
     // Lines that appear one after another, spoken aloud when the voice is on. Each is [seconds, words].
-    guide: ({ title, lines, dark, button = 'Finish early' }) => step((done, on) => {
+    guide: ({ title, lines, dark, bell = 1, button = 'Finish early' }) => step((done, on) => {
       body.classList.add('low'); if (dark) body.classList.add('dark'); let at = -1; const total = lines.reduce((n, l) => n + l[0], 0);
-      const word = h('p', { class: 'cue long' }), left = h('span', {}); const marks = []; lines.reduce((n, l) => { marks.push(n); return n + l[0]; }, 0);
+      const word = h('p', { class: 'cue long' }), left = h('span', {}); const marks = [], sound = guideSound(lines, bell); lines.reduce((n, l) => { marks.push(n); return n + l[0]; }, 0);
       ticker(t => {
-        if (t >= total) { chime(); done(true); return; }
+        if (t >= total) { done(true); return; }
+        sound.keep(t);
         drift(.55 + .4 * Math.sin(t * Math.PI / 5)); left.textContent = mmss(Math.ceil(total - t));
-        const i = marks.findLastIndex(m => t >= m); if (i !== at) { at = i; word.setAttribute('aria-live', voiceOn() ? 'off' : 'polite'); word.textContent = lines[i][1]; say(lines[i][1]); }
-      }, stopTick => on(() => { stopTick(); hush(); }));
+        const i = marks.findLastIndex(m => t >= m); if (i !== at) { at = i; word.setAttribute('aria-live', voiceOn() ? 'off' : 'polite'); word.textContent = lines[i][1]; }
+      }, stopTick => on(() => { stopTick(); sound.stop(); }));
       return [title && h('h2', { class: 'small-title' }, title), word, h('p', { class: 'left' }, left), btn(button, () => done(false), 'glass')];
     }, 'playback'),
     timer: ({ title, text, seconds, mine, button = 'I am done' }) => step((done, on) => {
@@ -148,7 +151,7 @@ export async function run(flow, ctx, { save, onend } = {}) {
       const main = h('button', { class: 'btn', onclick: async () => {
         if (rec?.state === 'recording') { rec.stop(); return; }
         try {
-          mic = true; restSound(); main.disabled = true; stream = await navigator.mediaDevices.getUserMedia({ audio: true }); if (gone) { free(); return; } rec = new MediaRecorder(stream); chunks = [];
+          mic = true; restSound(true); main.disabled = true; stream = await navigator.mediaDevices.getUserMedia({ audio: true }); if (gone) { free(); return; } rec = new MediaRecorder(stream); chunks = [];
           rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
           rec.onstop = async () => { clearInterval(id); stream.getTracks().forEach(t => t.stop()); const blob = new Blob(chunks, { type: rec.mimeType }); if (blob.size) done(made = { audio: await blob.arrayBuffer(), type: rec.mimeType, secs: Math.round((Date.now() - from) / 1000) }); };
           rec.start(); from = Date.now(); stayLit(true); main.textContent = 'Stop and save'; id = setInterval(() => { const s = (Date.now() - from) / 1000; time.textContent = mmss(s); if (s >= 60) rec.stop(); }, 200);
